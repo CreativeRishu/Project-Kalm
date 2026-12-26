@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kalm</string>
+    <string name="accessibility_service_label">Kalm Focus Guard</string>
+    <string name="accessibility_service_description">Monitors YouTube and your chosen blocked apps during Focus sessions and enforces daily leisure limits.</string>
+</resources>
