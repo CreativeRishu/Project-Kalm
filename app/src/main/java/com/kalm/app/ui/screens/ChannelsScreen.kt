@@ -98,6 +98,7 @@ fun ChannelsScreen(
     onAddBlockedApp: (String, String, Int) -> Unit,
     onToggleBlockedApp: (BlockedAppEntity) -> Unit,
     onUpdateBlockedAppLimit: (BlockedAppEntity, Int) -> Unit,
+    onUpdateBlockedAppMaxExtensions: (BlockedAppEntity, Int) -> Unit,
     onDeleteBlockedApp: (BlockedAppEntity) -> Unit,
     onRequestUnlockChannels: () -> Unit,
     modifier: Modifier = Modifier,
@@ -439,6 +440,33 @@ fun ChannelsScreen(
                                                 style = MaterialTheme.typography.labelMedium,
                                                 color = if (selected) SageGreenDark else DeepCharcoal,
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Text(
+                                    text = "+5m extensions per day (${appItem.maxDailyExtensions}x)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MutedSlate,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    (1..6).forEach { count ->
+                                        val selected = appItem.maxDailyExtensions == count
+                                        Surface(
+                                            shape = RoundedCornerShape(99.dp),
+                                            color = if (selected) SageGreenSoft else SoftSand,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(99.dp))
+                                                .clickable(enabled = !isStrictLocked) {
+                                                    onUpdateBlockedAppMaxExtensions(appItem, count)
+                                                },
+                                        ) {
+                                            Text(
+                                                text = "${count}×",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) SageGreenDark else DeepCharcoal,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                             )
                                         }
                                     }

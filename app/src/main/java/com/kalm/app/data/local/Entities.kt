@@ -28,6 +28,10 @@ data class BlockedAppEntity(
     val dailyLimitMinutes: Int = 30,
     val usedSecondsToday: Long = 0L,
     val lastUsedDate: String = "",
+    val maxDailyExtensions: Int = 2,
+    val extensionsUsedToday: Int = 0,
+    val bonusMinutesToday: Int = 0,
+    val lastExtensionDate: String = "",
     val createdAt: Long = System.currentTimeMillis(),
 )
 

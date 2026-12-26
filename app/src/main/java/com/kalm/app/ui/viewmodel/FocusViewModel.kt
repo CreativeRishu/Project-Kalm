@@ -134,6 +134,12 @@ class FocusViewModel(
         }
     }
 
+    fun setLeisureMaxExtensions(maxPerDay: Int) {
+        viewModelScope.launch {
+            repository.preferences.setLeisureMaxExtensions(maxPerDay)
+        }
+    }
+
     private val _sessionGoalText = MutableStateFlow("")
     val sessionGoalText: StateFlow<String> = _sessionGoalText.asStateFlow()
 

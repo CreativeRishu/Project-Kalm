@@ -55,6 +55,10 @@ data class KalmSettings(
     val leisureUsedSecondsToday: Long = 0L,
     val leisureLastDate: String = "",
     val leisureStreakDays: Int = 0,
+    val leisureMaxDailyExtensions: Int = 2,
+    val leisureExtensionsUsedToday: Int = 0,
+    val leisureBonusMinutesToday: Int = 0,
+    val leisureExtensionDate: String = "",
     val signedInEmail: String = "",
     val activeRecallPromptEnabled: Boolean = false,
     val seededDefaultChannels: Boolean = false,
@@ -95,6 +99,10 @@ class KalmPreferences(private val context: Context) {
         val LEISURE_USED_SEC_TODAY = longPreferencesKey("leisure_used_sec_today")
         val LEISURE_LAST_DATE = stringPreferencesKey("leisure_last_date")
         val LEISURE_STREAK_DAYS = intPreferencesKey("leisure_streak_days")
+        val LEISURE_MAX_EXTENSIONS = intPreferencesKey("leisure_max_extensions")
+        val LEISURE_EXTENSIONS_USED = intPreferencesKey("leisure_extensions_used")
+        val LEISURE_BONUS_MINUTES = intPreferencesKey("leisure_bonus_minutes")
+        val LEISURE_EXTENSION_DATE = stringPreferencesKey("leisure_extension_date")
         val SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         val ACTIVE_RECALL_PROMPT = booleanPreferencesKey("active_recall_prompt")
         val SEEDED_DEFAULT_CHANNELS = booleanPreferencesKey("seeded_default_channels")
@@ -137,6 +145,10 @@ class KalmPreferences(private val context: Context) {
             leisureUsedSecondsToday = prefs[Keys.LEISURE_USED_SEC_TODAY] ?: 0L,
             leisureLastDate = prefs[Keys.LEISURE_LAST_DATE] ?: "",
             leisureStreakDays = prefs[Keys.LEISURE_STREAK_DAYS] ?: 0,
+            leisureMaxDailyExtensions = (prefs[Keys.LEISURE_MAX_EXTENSIONS] ?: 2).coerceIn(1, 6),
+            leisureExtensionsUsedToday = prefs[Keys.LEISURE_EXTENSIONS_USED] ?: 0,
+            leisureBonusMinutesToday = prefs[Keys.LEISURE_BONUS_MINUTES] ?: 0,
+            leisureExtensionDate = prefs[Keys.LEISURE_EXTENSION_DATE] ?: "",
             signedInEmail = prefs[Keys.SIGNED_IN_EMAIL] ?: "",
             activeRecallPromptEnabled = prefs[Keys.ACTIVE_RECALL_PROMPT] ?: false,
             seededDefaultChannels = prefs[Keys.SEEDED_DEFAULT_CHANNELS] ?: false,
@@ -261,6 +273,27 @@ class KalmPreferences(private val context: Context) {
                 prefs[Keys.LEISURE_USED_SEC_TODAY] = currentUsed + addSeconds
             }
         }
+    }
+
+    suspend fun setLeisureMaxExtensions(maxPerDay: Int) {
+        context.kalmDataStore.edit { it[Keys.LEISURE_MAX_EXTENSIONS] = maxPerDay.coerceIn(1, 6) }
+    }
+
+    suspend fun grantLeisureFiveMinExtension(todayDate: String): Boolean {
+        var granted = false
+        context.kalmDataStore.edit { prefs ->
+            val maxExt = (prefs[Keys.LEISURE_MAX_EXTENSIONS] ?: 2).coerceIn(1, 6)
+            val extDate = prefs[Keys.LEISURE_EXTENSION_DATE] ?: ""
+            val usedExt = if (extDate == todayDate) (prefs[Keys.LEISURE_EXTENSIONS_USED] ?: 0) else 0
+            val bonus = if (extDate == todayDate) (prefs[Keys.LEISURE_BONUS_MINUTES] ?: 0) else 0
+            if (usedExt < maxExt) {
+                prefs[Keys.LEISURE_EXTENSION_DATE] = todayDate
+                prefs[Keys.LEISURE_EXTENSIONS_USED] = usedExt + 1
+                prefs[Keys.LEISURE_BONUS_MINUTES] = bonus + 5
+                granted = true
+            }
+        }
+        return granted
     }
 
     suspend fun setSignedInEmail(email: String) {

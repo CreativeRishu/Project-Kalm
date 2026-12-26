@@ -66,6 +66,111 @@ import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 @Composable
+fun EndStudyCooldownDialog(
+    sessionLabel: String,
+    onConfirmEnd: () -> Unit,
+    onKeepStudying: () -> Unit,
+) {
+    var step by remember { mutableIntStateOf(0) } // 0 = Reminder, 1 = 60s Cooldown
+
+    Dialog(
+        onDismissRequest = { /* Unclosable by outside tap or back press */ },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = WarmCream,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = SoftPeachSoft,
+                    border = BorderStroke(1.dp, SoftPeach),
+                ) {
+                    Text(
+                        text = if (step == 0) "Mindful Check-in" else "60s Study Cooldown",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = SoftPeachDark,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (step == 0) {
+                    KalmCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            Text(
+                                text = "Protect your focus?",
+                                style = MaterialTheme.typography.headlineMedium,
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = "You're currently in \"$sessionLabel\". Ending study mode early breaks your flow—take a breath before deciding.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MutedSlate,
+                                textAlign = TextAlign.Center,
+                            )
+
+                            Spacer(modifier = Modifier.height(4.dp))
+
+                            Button(
+                                onClick = onKeepStudying,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(52.dp),
+                                shape = RoundedCornerShape(99.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SageGreen,
+                                    contentColor = SoftWhite,
+                                ),
+                            ) {
+                                Text("Keep Studying")
+                            }
+
+                            TextButton(onClick = { step = 1 }) {
+                                Text(
+                                    text = "End anyway (60s cooldown)",
+                                    color = SoftPeachDark,
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    PauseBreatheCooldown(
+                        totalSeconds = 60,
+                        onUnlocked = onConfirmEnd,
+                    )
+                    Spacer(modifier = Modifier.height(18.dp))
+                    TextButton(onClick = onKeepStudying) {
+                        Text(
+                            text = "Nevermind, Keep Studying",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MutedSlate,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun ImpulseBreakingDialog(
     configuredTask: UnlockTaskType,
     pauseBreatheSeconds: Int,

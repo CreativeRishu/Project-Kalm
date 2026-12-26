@@ -55,6 +55,7 @@ import com.kalm.app.domain.SessionPhase
 import com.kalm.app.ui.screens.ActiveRecallBreakOverlay
 import com.kalm.app.ui.screens.BreakSelectorOverlay
 import com.kalm.app.ui.screens.ChannelsScreen
+import com.kalm.app.ui.screens.EndStudyCooldownDialog
 import com.kalm.app.ui.screens.FocusScreen
 import com.kalm.app.ui.screens.HistoryScreen
 import com.kalm.app.ui.screens.ImpulseBreakingDialog
@@ -173,6 +174,7 @@ private fun KalmAppRoot(
     var currentTab by rememberSaveable { mutableStateOf(KalmTab.FOCUS) }
     var manualWizardOpen by rememberSaveable { mutableStateOf(false) }
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+    var showEndStudyCooldown by rememberSaveable { mutableStateOf(false) }
     var pendingUnlockIntent by rememberSaveable { mutableStateOf<UnlockIntent?>(null) }
     var pendingLeisureMinutes by rememberSaveable { mutableStateOf(30) }
 
@@ -196,7 +198,7 @@ private fun KalmAppRoot(
 
     LaunchedEffect(openEmergencyExitTrigger, sessionState.shouldOpenEmergencyExit) {
         if (openEmergencyExitTrigger || sessionState.shouldOpenEmergencyExit) {
-            focusViewModel.forceStopStrictSession(context)
+            showEndStudyCooldown = true
             focusViewModel.consumeEmergencyExitNavigation()
             onConsumedEmergencyExit()
         }
@@ -292,12 +294,13 @@ private fun KalmAppRoot(
                                     focusViewModel.setDailyLeisureLimit(newMinutes, newEnabled)
                                 }
                             },
+                            onUpdateLeisureMaxExtensions = focusViewModel::setLeisureMaxExtensions,
                             onToggleStudyGuard = focusViewModel::setStudyGuardEnabled,
                             onToggleStrictMode = focusViewModel::setStrictModeEnabled,
                             onStartSession = { focusViewModel.startSession(context) },
                             onFinishStopwatch = { focusViewModel.finishStopwatch(context) },
-                            onStopSession = { focusViewModel.stopSession(context) },
-                            onRequestStrictUnlock = { focusViewModel.forceStopStrictSession(context) },
+                            onStopSession = { showEndStudyCooldown = true },
+                            onRequestStrictUnlock = { showEndStudyCooldown = true },
                             onOpenSettings = { showSettingsSheet = true },
                         )
 
@@ -319,8 +322,9 @@ private fun KalmAppRoot(
                             onAddBlockedApp = channelsViewModel::addOrUpdateBlockedApp,
                             onToggleBlockedApp = channelsViewModel::toggleBlockedApp,
                             onUpdateBlockedAppLimit = channelsViewModel::updateBlockedAppLimit,
+                            onUpdateBlockedAppMaxExtensions = channelsViewModel::updateBlockedAppMaxExtensions,
                             onDeleteBlockedApp = channelsViewModel::deleteBlockedApp,
-                            onRequestUnlockChannels = { focusViewModel.forceStopStrictSession(context) },
+                            onRequestUnlockChannels = { showEndStudyCooldown = true },
                         )
 
                         KalmTab.HISTORY -> HistoryScreen(
@@ -414,6 +418,21 @@ private fun KalmAppRoot(
                         youtubeApiKey = apiKey,
                     )
                 },
+            )
+        }
+
+        if (showEndStudyCooldown) {
+            EndStudyCooldownDialog(
+                sessionLabel = sessionState.subjectTag.ifBlank { sessionState.modeName },
+                onConfirmEnd = {
+                    showEndStudyCooldown = false
+                    if (sessionState.strictModeEnabled) {
+                        focusViewModel.forceStopStrictSession(context)
+                    } else {
+                        focusViewModel.stopSession(context)
+                    }
+                },
+                onKeepStudying = { showEndStudyCooldown = false },
             )
         }
 

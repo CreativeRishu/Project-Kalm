@@ -89,6 +89,7 @@ fun FocusScreen(
     onSelectTimerMinutes: (Int) -> Unit,
     onSelectPomodoroConfig: (Int, Int, Int) -> Unit,
     onUpdateLeisureLimit: (Int, Boolean) -> Unit,
+    onUpdateLeisureMaxExtensions: (Int) -> Unit,
     onToggleStudyGuard: (Boolean) -> Unit,
     onToggleStrictMode: (Boolean) -> Unit,
     onStartSession: () -> Unit,
@@ -417,6 +418,7 @@ fun FocusScreen(
             settings = settings,
             enabled = !isFocusing,
             onUpdateLimit = onUpdateLeisureLimit,
+            onUpdateMaxExtensions = onUpdateLeisureMaxExtensions,
         )
 
         Spacer(modifier = Modifier.height(18.dp))
@@ -530,6 +532,7 @@ private fun LeisureLimitCard(
     settings: KalmSettings,
     enabled: Boolean,
     onUpdateLimit: (Int, Boolean) -> Unit,
+    onUpdateMaxExtensions: (Int) -> Unit,
 ) {
     val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
     val usedMin = if (settings.leisureLastDate == todayStr) {
@@ -669,6 +672,33 @@ private fun LeisureLimitCard(
                                 text = "+ 10 min (Unlock)",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = SoftPeachDark,
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = "+5m extensions per day (${settings.leisureMaxDailyExtensions}×)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MutedSlate,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (1..6).forEach { count ->
+                        val selected = settings.leisureMaxDailyExtensions == count
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = if (selected) SageGreenSoft else SoftSand,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .clickable(enabled = enabled) {
+                                    onUpdateMaxExtensions(count)
+                                },
+                        ) {
+                            Text(
+                                text = "${count}×",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) SageGreenDark else DeepCharcoal,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             )
                         }
                     }

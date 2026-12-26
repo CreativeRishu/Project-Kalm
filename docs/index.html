@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalm — Calm Focus Timer & App Guard</title>
+  <style>
+    :root {
+      --cream: #FAF7F2;
+      --white: #FFFFFF;
+      --sand: #F3EFE8;
+      --border: #EAE3D9;
+      --sage: #88B09E;
+      --sage-dark: #678F7D;
+      --sage-soft: #EAF2EE;
+      --peach: #F2B8A2;
+      --peach-dark: #D98E73;
+      --peach-soft: #FDF0EB;
+      --lavender: #B8A8D1;
+      --lavender-soft: #F1EDF7;
+      --charcoal: #2D3134;
+      --slate: #6C757D;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--cream);
+      color: var(--charcoal);
+      line-height: 1.55;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 36px 24px 64px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 16px; margin-bottom: 48px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 50%; background: var(--sage-soft);
+      display: grid; place-items: center; border: 1px solid var(--border);
+    }
+    .logo-inner { width: 20px; height: 20px; border-radius: 50%; background: var(--sage); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 999px; font-weight: 600;
+      text-decoration: none; cursor: pointer; border: 1px solid transparent;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--sage); color: #fff; }
+    .btn-outline { background: var(--white); color: var(--charcoal); border-color: var(--border); }
+
+    .hero {
+      display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 40px; align-items: center;
+      margin-bottom: 64px;
+    }
+    @media (max-width: 840px) { .hero { grid-template-columns: 1fr; } }
+    h1 { font-size: 42px; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 16px; }
+    .subtitle { color: var(--slate); font-size: 17px; margin-bottom: 26px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
+    .pill {
+      padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+      background: var(--white); border: 1px solid var(--border); color: var(--charcoal);
+    }
+    .pill.sage { background: var(--sage-soft); color: var(--sage-dark); border-color: var(--sage); }
+
+    /* Interactive Phone Mockup */
+    .phone {
+      width: 320px; margin: 0 auto; background: var(--cream);
+      border: 8px solid #232629; border-radius: 40px;
+      box-shadow: 0 24px 60px rgba(45,49,52,0.14);
+      overflow: hidden; position: relative;
+    }
+    .phone-screen { padding: 18px 16px 70px; min-height: 540px; }
+    .phone-nav {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 58px;
+      background: var(--white); border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 600; color: var(--slate); cursor: pointer; border: none; background: none;
+    }
+    .nav-item.active { color: var(--sage-dark); }
+    .card {
+      background: var(--white); border: 1px solid var(--border);
+      border-radius: 20px; padding: 14px; margin-bottom: 12px;
+    }
+    .ring {
+      width: 146px; height: 146px; border-radius: 50%; margin: 14px auto;
+      border: 10px solid var(--sage); display: grid; place-items: center;
+      font-size: 28px; font-weight: 300;
+    }
+    .overlay-demo {
+      position: absolute; inset: 0; background: rgba(0,0,0,0.88);
+      display: none; place-items: center; padding: 20px; z-index: 10;
+    }
+    .overlay-demo.open { display: grid; }
+    .overlay-card {
+      background: var(--white); border-radius: 22px; padding: 18px; text-align: center;
+      width: 100%; border: 1px solid var(--border);
+    }
+
+    /* Guide Cards */
+    .section-title { font-size: 26px; margin-bottom: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+    @media (max-width: 760px) { .grid-2 { grid-template-columns: 1fr; } }
+    .step-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: var(--peach-soft); color: var(--peach-dark);
+      font-size: 12px; font-weight: 700; margin-bottom: 8px;
+    }
+    .step-badge.sage { background: var(--sage-soft); color: var(--sage-dark); }
+    ol, ul { padding-left: 18px; color: var(--slate); font-size: 14px; }
+    li { margin-bottom: 6px; }
+    strong { color: var(--charcoal); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo"><div class="logo-inner"></div></div>
+        <div>
+          <strong style="font-size:18px;">Kalm</strong>
+          <div style="font-size:12px;color:var(--slate);">Android 13+ • Focus & App Guard</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a class="btn btn-outline" href="https://github.com/CreativeRishu/Project-Kalm" target="_blank">GitHub Repo</a>
+        <a class="btn btn-primary" href="https://github.com/CreativeRishu/Project-Kalm/releases/latest" target="_blank">Download APK</a>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div>
+        <div class="pill-row">
+          <span class="pill sage">Pastel Material 3</span>
+          <span class="pill">OnePlus &amp; Galaxy Tab Optimized</span>
+          <span class="pill">Zero-Flicker Guard</span>
+        </div>
+        <h1>Focus softly.<br />Guard your time.</h1>
+        <p class="subtitle">
+          Kalm combines YPT-style multi-hour Stopwatch, adjustable Pomodoro sequences,
+          a Regain-style App &amp; YouTube Guard (with +5 min daily extensions), and 60-second
+          mindful cooldowns—wrapped in a calm Warm Cream &amp; Sage Green aesthetic.
+        </p>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;">
+          <a class="btn btn-primary" href="https://github.com/CreativeRishu/Project-Kalm/releases/latest" target="_blank">Download Latest APK</a>
+          <button class="btn btn-outline" onclick="togglePopupDemo()">Preview Regain-Style Popup</button>
+        </div>
+      </div>
+
+      <div class="phone">
+        <div class="phone-screen" id="phoneScreen"></div>
+        <div class="overlay-demo" id="overlayDemo">
+          <div class="overlay-card">
+            <div style="width:36px;height:36px;border-radius:50%;background:var(--peach-soft);color:var(--peach-dark);display:grid;place-items:center;margin:0 auto 10px;">✦</div>
+            <strong style="font-size:16px;">Leisure limit reached</strong>
+            <p style="font-size:12px;color:var(--slate);margin:6px 0 12px;">You used 30m today. Educational channels are still unlimited.</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+              <button class="btn btn-outline" style="padding:8px;font-size:12px;justify-content:center;" onclick="togglePopupDemo()">Go Back</button>
+              <button class="btn btn-primary" style="padding:8px;font-size:12px;justify-content:center;" onclick="togglePopupDemo()">Home</button>
+            </div>
+            <button class="btn" style="width:100%;padding:8px;font-size:12px;justify-content:center;background:var(--sage-soft);color:var(--sage-dark);border:1px solid var(--sage);" onclick="togglePopupDemo()">Extend +5 min (2 left)</button>
+          </div>
+        </div>
+        <nav class="phone-nav">
+          <button class="nav-item active" onclick="setTab('focus', this)">Focus</button>
+          <button class="nav-item" onclick="setTab('guard', this)">Guard</button>
+          <button class="nav-item" onclick="setTab('history', this)">History</button>
+          <button class="nav-item" onclick="setTab('setup', this)">Setup</button>
+        </nav>
+      </div>
+    </section>
+
+    <h2 class="section-title">Complete Download &amp; Install Guide</h2>
+    <div class="grid-2">
+      <div class="card">
+        <span class="step-badge sage">Step 1 • Download &amp; Install</span>
+        <h3 style="margin-bottom:8px;">Installing the APK</h3>
+        <ol>
+          <li>Open <strong>Releases</strong> on GitHub and download <code>app-release.apk</code>.</li>
+          <li>Tap the downloaded APK and allow <strong>Install unknown apps</strong> for your browser/Files app.</li>
+          <li>If <strong>Google Play Protect</strong> shows "Unsafe app blocked" or "Scan app": tap <strong>More details → Install anyway</strong> (or temporarily turn off <em>Play Store → Profile → Play Protect → Settings → Scan apps with Play Protect</em> during install, then re-enable).</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <span class="step-badge">Step 2 • Android 13+ Restricted Settings</span>
+        <h3 style="margin-bottom:8px;">If Accessibility Is Greyed Out</h3>
+        <ol>
+          <li>Open Android <strong>Settings → Apps → See all apps → Kalm</strong>.</li>
+          <li>Tap the <strong>3-dot menu (⋮)</strong> in the top-right corner.</li>
+          <li>Tap <strong>Allow restricted settings</strong> and confirm with your PIN/biometric.</li>
+          <li>Return to Kalm's onboarding wizard to enable <strong>Kalm Focus Guard</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <span class="step-badge sage">Step 3 • Permissions Checklist</span>
+        <h3 style="margin-bottom:8px;">4 Required Permissions</h3>
+        <ul>
+          <li><strong>Notifications</strong>: Keeps the live countdown in your status bar.</li>
+          <li><strong>Accessibility Service</strong>: Detects Shorts, whitelisted channels &amp; blocked apps.</li>
+          <li><strong>Display Over Other Apps</strong>: Presents the dark-tinted popup smoothly.</li>
+          <li><strong>Unrestricted Battery</strong>: Prevents OxygenOS / OneUI from pausing the timer.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <span class="step-badge">Step 4 • Updating Without Data Loss</span>
+        <h3 style="margin-bottom:8px;">Keep Your Streaks &amp; Channels</h3>
+        <p style="font-size:14px;color:var(--slate);">
+          Always download new signed <code>app-release.apk</code> builds from GitHub Releases and tap <strong>Update</strong> directly over the existing app—do not uninstall first, or Android will clear your local Room database. You can also sign in with your <strong>Gmail</strong> inside the Setup tab to save settings and streaks.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const views = {
+      focus: `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>Kalm</strong>
+          <span class="pill sage" style="padding:3px 10px;font-size:11px;">App Guard</span>
+        </div>
+        <div class="card" style="padding:4px;display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:11px;font-weight:600;">
+          <div style="padding:6px;border-radius:16px;">Stopwatch</div>
+          <div style="padding:6px;border-radius:16px;">Timer</div>
+          <div style="padding:6px;border-radius:16px;background:var(--sage-soft);color:var(--sage-dark);">Pomodoro</div>
+        </div>
+        <div class="ring">50:00</div>
+        <div class="card" style="font-size:12px;">
+          <strong>What is this session for?</strong>
+          <div style="color:var(--slate);margin-top:4px;">Organic Chemistry Ch. 4</div>
+        </div>
+        <div class="card" style="font-size:12px;">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>Leisure YT Limit</strong>
+            <span style="color:var(--sage-dark);font-weight:700;">5d streak</span>
+          </div>
+          <div style="color:var(--slate);margin-top:4px;">12m / 30m • 2× +5m extensions</div>
+        </div>`,
+      guard: `
+        <strong style="display:block;margin-bottom:10px;">App Guard</strong>
+        <div class="card" style="font-size:12px;">
+          <strong>YouTube Study Channels</strong>
+          <div style="color:var(--slate);margin-top:4px;">Physics Wallah • Next Toppers (Unlimited)</div>
+        </div>
+        <div class="card" style="font-size:12px;">
+          <strong>Blocked Apps</strong>
+          <div style="color:var(--slate);margin-top:4px;">Instagram • 30m limit • 2× +5m extensions/day</div>
+        </div>`,
+      history: `
+        <strong style="display:block;margin-bottom:10px;">History</strong>
+        <div class="card" style="background:var(--sage-soft);font-size:12px;">
+          <strong style="font-size:18px;">3h 40m today</strong>
+          <div style="color:var(--sage-dark);margin-top:4px;">2 sessions • 4 distractions blocked</div>
+        </div>
+        <div class="card" style="font-size:12px;">
+          <strong>Organic Chemistry Ch. 4</strong>
+          <div style="color:var(--slate);margin-top:4px;">2h 00m • 3 distractions</div>
+        </div>`,
+      setup: `
+        <strong style="display:block;margin-bottom:10px;">Setup &amp; Account</strong>
+        <div class="card" style="font-size:12px;">
+          <strong>Gmail Sync</strong>
+          <div style="color:var(--sage-dark);margin-top:4px;">Synced • 5-day streak saved</div>
+        </div>
+        <div class="card" style="font-size:12px;">
+          <strong>Permissions</strong>
+          <div style="color:var(--sage-dark);margin-top:4px;">4 / 4 active</div>
+        </div>`
+    };
+    function setTab(name, el) {
+      document.getElementById('phoneScreen').innerHTML = views[name];
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function togglePopupDemo() {
+      document.getElementById('overlayDemo').classList.toggle('open');
+    }
+    document.getElementById('phoneScreen').innerHTML = views.focus;
+  </script>
+</body>
+</html>

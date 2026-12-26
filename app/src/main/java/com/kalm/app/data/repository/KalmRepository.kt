@@ -98,13 +98,32 @@ class KalmRepository(
 
     suspend fun recordBlockedAppUsage(packageName: String, addSeconds: Long, todayDate: String) {
         val existing = blockedAppDao.getByPackage(packageName) ?: return
-        val updatedUsed = if (existing.lastUsedDate != todayDate) addSeconds else existing.usedSecondsToday + addSeconds
+        val isNewDay = existing.lastUsedDate != todayDate
+        val updatedUsed = if (isNewDay) addSeconds else existing.usedSecondsToday + addSeconds
         blockedAppDao.update(
             existing.copy(
                 usedSecondsToday = updatedUsed,
                 lastUsedDate = todayDate,
+                bonusMinutesToday = if (isNewDay) 0 else existing.bonusMinutesToday,
+                extensionsUsedToday = if (existing.lastExtensionDate != todayDate) 0 else existing.extensionsUsedToday,
+                lastExtensionDate = todayDate,
             ),
         )
+    }
+
+    suspend fun grantBlockedAppFiveMinExtension(packageName: String, todayDate: String): Boolean {
+        val existing = blockedAppDao.getByPackage(packageName) ?: return false
+        val usedExt = if (existing.lastExtensionDate == todayDate) existing.extensionsUsedToday else 0
+        val bonus = if (existing.lastExtensionDate == todayDate) existing.bonusMinutesToday else 0
+        if (usedExt >= existing.maxDailyExtensions) return false
+        blockedAppDao.update(
+            existing.copy(
+                extensionsUsedToday = usedExt + 1,
+                bonusMinutesToday = bonus + 5,
+                lastExtensionDate = todayDate,
+            ),
+        )
+        return true
     }
 
     suspend fun signInOrRegisterGmail(rawEmail: String, rawPassword: String): Result<UserAccountEntity> {

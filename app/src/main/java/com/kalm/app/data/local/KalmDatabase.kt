@@ -13,7 +13,7 @@ import androidx.room.RoomDatabase
         StudySessionRecord::class,
         RecallNoteEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class KalmDatabase : RoomDatabase() {

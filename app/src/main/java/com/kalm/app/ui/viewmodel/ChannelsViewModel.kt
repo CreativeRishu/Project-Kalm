@@ -180,6 +180,13 @@ class ChannelsViewModel(
         }
     }
 
+    fun updateBlockedAppMaxExtensions(app: BlockedAppEntity, maxExtensions: Int) {
+        if (isStrictLocked.value) return
+        viewModelScope.launch {
+            repository.upsertBlockedApp(app.copy(maxDailyExtensions = maxExtensions.coerceIn(1, 6)))
+        }
+    }
+
     fun deleteBlockedApp(app: BlockedAppEntity) {
         if (isStrictLocked.value) return
         viewModelScope.launch {

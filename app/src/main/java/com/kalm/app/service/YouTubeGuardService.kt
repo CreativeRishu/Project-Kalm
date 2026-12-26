@@ -45,7 +45,9 @@ class YouTubeGuardService : AccessibilityService() {
     private var messageTextView: TextView? = null
     private var countdownTextView: TextView? = null
     private var subtitleTextView: TextView? = null
+    private var extendButton: TextView? = null
     private var emergencyExitLink: TextView? = null
+    private var pendingExtendAction: (() -> Unit)? = null
 
     private var leisureTickerJob: Job? = null
 
@@ -208,10 +210,14 @@ class YouTubeGuardService : AccessibilityService() {
                 return
             }
 
-            // Leisure mode: track daily limit for this blocked app
+            // Leisure mode: track daily limit + bonus +5m extensions for this blocked app
             val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
             val usedToday = if (blockedApp.lastUsedDate == todayStr) blockedApp.usedSecondsToday else 0L
-            val limitSec = blockedApp.dailyLimitMinutes * 60L
+            val bonusMin = if (blockedApp.lastExtensionDate == todayStr) blockedApp.bonusMinutesToday else 0
+            val usedExt = if (blockedApp.lastExtensionDate == todayStr) blockedApp.extensionsUsedToday else 0
+            val extensionsLeft = (blockedApp.maxDailyExtensions - usedExt).coerceAtLeast(0)
+            val limitSec = (blockedApp.dailyLimitMinutes + bonusMin) * 60L
+
             if (usedToday >= limitSec) {
                 activeBlockedLeisurePkg = null
                 stopLeisureTicker()
@@ -219,7 +225,17 @@ class YouTubeGuardService : AccessibilityService() {
                     headline = "${blockedApp.appName} limit reached",
                     subtext = "You've reached your ${blockedApp.dailyLimitMinutes}m daily limit.",
                     state = state,
-                    customBadgeText = "${blockedApp.dailyLimitMinutes}m daily limit",
+                    customBadgeText = "${extensionsLeft} × +5m extensions left today",
+                    extendLabel = if (extensionsLeft > 0) "Extend +5 min ($extensionsLeft left)" else null,
+                    onExtend = if (extensionsLeft > 0) {
+                        {
+                            serviceScope.launch {
+                                app.repository.grantBlockedAppFiveMinExtension(blockedApp.packageName, todayStr)
+                                lastSuppressUntilMs = System.currentTimeMillis() + 1200L
+                                hideOverlay()
+                            }
+                        }
+                    } else null,
                 )
             } else {
                 activeBlockedLeisurePkg = blockedApp.packageName
@@ -290,8 +306,11 @@ class YouTubeGuardService : AccessibilityService() {
                 stopLeisureTicker()
                 hideOverlay()
             } else {
-                val limitSec = settings.dailyLeisureLimitMinutes * 60L
                 val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val bonusMin = if (settings.leisureExtensionDate == todayStr) settings.leisureBonusMinutesToday else 0
+                val usedExt = if (settings.leisureExtensionDate == todayStr) settings.leisureExtensionsUsedToday else 0
+                val extensionsLeft = (settings.leisureMaxDailyExtensions - usedExt).coerceAtLeast(0)
+                val limitSec = (settings.dailyLeisureLimitMinutes + bonusMin) * 60L
                 val usedToday = if (settings.leisureLastDate == todayStr) settings.leisureUsedSecondsToday else 0L
 
                 if (usedToday >= limitSec) {
@@ -301,7 +320,17 @@ class YouTubeGuardService : AccessibilityService() {
                         headline = "Leisure limit reached",
                         subtext = "You used ${settings.dailyLeisureLimitMinutes}m today. Study channels are still unlimited.",
                         state = state,
-                        customBadgeText = "${settings.leisureStreakDays}-day streak • ${settings.dailyLeisureLimitMinutes}m limit",
+                        customBadgeText = "${settings.leisureStreakDays}-day streak • $extensionsLeft × +5m left",
+                        extendLabel = if (extensionsLeft > 0) "Extend +5 min ($extensionsLeft left)" else null,
+                        onExtend = if (extensionsLeft > 0) {
+                            {
+                                serviceScope.launch {
+                                    app.preferences.grantLeisureFiveMinExtension(todayStr)
+                                    lastSuppressUntilMs = System.currentTimeMillis() + 1200L
+                                    hideOverlay()
+                                }
+                            }
+                        } else null,
                     )
                 } else {
                     isWatchingNonEduInLeisure = true
@@ -437,7 +466,10 @@ class YouTubeGuardService : AccessibilityService() {
         subtext: String,
         state: FocusSessionState,
         customBadgeText: String? = null,
+        extendLabel: String? = null,
+        onExtend: (() -> Unit)? = null,
     ) {
+        pendingExtendAction = onExtend
         if (overlayView != null) {
             messageTextView?.text = headline
             subtitleTextView?.text = subtext
@@ -446,11 +478,19 @@ class YouTubeGuardService : AccessibilityService() {
             } else {
                 updateOverlayCountdown(state)
             }
+            extendButton?.apply {
+                if (extendLabel != null && onExtend != null) {
+                    text = extendLabel
+                    visibility = View.VISIBLE
+                } else {
+                    visibility = View.GONE
+                }
+            }
             return
         }
 
         val wm = windowManager ?: return
-        val rootContainer = buildOverlayView(headline, subtext, state, customBadgeText)
+        val rootContainer = buildOverlayView(headline, subtext, state, customBadgeText, extendLabel)
 
         val primaryType = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         val layoutParams = createOverlayLayoutParams(primaryType)
@@ -490,6 +530,7 @@ class YouTubeGuardService : AccessibilityService() {
         subtext: String,
         state: FocusSessionState,
         customBadgeText: String?,
+        extendLabel: String?,
     ): View {
         val density = resources.displayMetrics.density
         val screenWidthPx = resources.displayMetrics.widthPixels
@@ -652,6 +693,32 @@ class YouTubeGuardService : AccessibilityService() {
             ).apply { bottomMargin = dp(8) },
         )
 
+        val extendBtn = TextView(this).apply {
+            text = extendLabel ?: "Extend +5 min"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextColor(Color.parseColor("#678F7D"))
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#FFEAF2EE"))
+                cornerRadius = dp(99).toFloat()
+                setStroke(dp(1), Color.parseColor("#88B09E"))
+            }
+            visibility = if (extendLabel != null && pendingExtendAction != null) View.VISIBLE else View.GONE
+            setOnClickListener {
+                pendingExtendAction?.invoke()
+            }
+        }
+        extendButton = extendBtn
+        card.addView(
+            extendBtn,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(6) },
+        )
+
         val whitelistLink = TextView(this).apply {
             text = "Open Whitelist"
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -744,7 +811,9 @@ class YouTubeGuardService : AccessibilityService() {
             messageTextView = null
             countdownTextView = null
             subtitleTextView = null
+            extendButton = null
             emergencyExitLink = null
+            pendingExtendAction = null
         }
     }
 
