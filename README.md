@@ -38,8 +38,8 @@ Android 13+ blocks Accessibility for sideloaded APKs until you explicitly allow 
 - **Accessibility Service**: Powers YouTube & App Guard.
 - **Display Over Other Apps**: Shows the dark-tinted guard popup.
 - **Unrestricted Battery**:
-  - **OnePlus (Nord CE4 / Nord 5G / OxygenOS)**: Set Battery usage to **Allow background activity** and lock Kalm in Recents if needed.
-  - **Samsung (Galaxy Tab S6 Lite / OneUI)**: Set Battery to **Unrestricted** under **Settings → Apps → Kalm → Battery**.
+  - **OnePlus (OxygenOS)**: Set Battery usage to **Allow background activity** and lock Kalm in Recents if needed.
+  - **Samsung (OneUI)**: Set Battery to **Unrestricted** under **Settings → Apps → Kalm → Battery**.
 
 ### 5. Updating Without Losing Data
 Always install new signed `app-release.apk` updates **over** the existing app (tap **Update**). Do **not** uninstall first, or your local database will be cleared.
