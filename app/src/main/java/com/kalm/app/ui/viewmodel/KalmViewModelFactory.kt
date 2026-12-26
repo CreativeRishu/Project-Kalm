@@ -18,7 +18,7 @@ class KalmViewModelFactory(private val app: KalmApplication) : ViewModelProvider
                 HistoryViewModel(app.repository) as T
             }
             modelClass.isAssignableFrom(SetupViewModel::class.java) -> {
-                SetupViewModel(app.repository, app.sessionStateManager) as T
+                SetupViewModel(app.repository, app.sessionStateManager, app.cloudSyncManager) as T
             }
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

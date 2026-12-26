@@ -169,6 +169,7 @@ private fun KalmAppRoot(
     val permissions by setupViewModel.permissions.collectAsStateWithLifecycle()
     val settings by setupViewModel.settings.collectAsStateWithLifecycle()
     val authError by setupViewModel.authError.collectAsStateWithLifecycle()
+    val syncMessage by setupViewModel.syncMessage.collectAsStateWithLifecycle()
 
     var isStartupReady by rememberSaveable { mutableStateOf(false) }
     var currentTab by rememberSaveable { mutableStateOf(KalmTab.FOCUS) }
@@ -340,10 +341,15 @@ private fun KalmAppRoot(
                             signedInEmail = settings.signedInEmail,
                             streakDays = settings.leisureStreakDays,
                             authError = authError,
+                            syncMessage = syncMessage,
+                            isFirebaseConfigured = setupViewModel.isFirebaseConfigured,
                             onRefreshPermissions = { setupViewModel.refresh(context) },
                             onSaveOverlayMessage = setupViewModel::updateOverlayMessage,
                             onOpenPermissionWizard = { manualWizardOpen = true },
                             onSignInGmail = { email, password -> setupViewModel.signInWithGmail(email, password) },
+                            onSyncCloudNow = setupViewModel::syncCloudNow,
+                            onExportBackup = { uri -> setupViewModel.exportBackupToUri(context, uri) },
+                            onImportBackup = { uri -> setupViewModel.importBackupFromUri(context, uri) },
                             onSignOut = setupViewModel::signOut,
                             onClearAuthError = setupViewModel::clearAuthError,
                         )

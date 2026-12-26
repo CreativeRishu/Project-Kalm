@@ -70,10 +70,15 @@ fun SetupScreen(
     signedInEmail: String,
     streakDays: Int,
     authError: String?,
+    syncMessage: String?,
+    isFirebaseConfigured: Boolean,
     onRefreshPermissions: () -> Unit,
     onSaveOverlayMessage: (String) -> Unit,
     onOpenPermissionWizard: () -> Unit,
     onSignInGmail: (String, String) -> Unit,
+    onSyncCloudNow: () -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
     onSignOut: () -> Unit,
     onClearAuthError: () -> Unit,
     modifier: Modifier = Modifier,
@@ -82,6 +87,18 @@ fun SetupScreen(
     var messageDraft by remember(currentOverlayMessage) { mutableStateOf(currentOverlayMessage) }
     var gmailInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) onExportBackup(uri)
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) onImportBackup(uri)
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         onRefreshPermissions()
@@ -129,12 +146,26 @@ fun SetupScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = SageGreenDark,
                     )
-                    OutlinedButton(
-                        onClick = onSignOut,
-                        shape = RoundedCornerShape(99.dp),
-                        border = BorderStroke(1.dp, HairlineBorder),
-                    ) {
-                        Text("Sign Out", color = DeepCharcoal)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (isFirebaseConfigured) {
+                            Button(
+                                onClick = onSyncCloudNow,
+                                shape = RoundedCornerShape(99.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SageGreen,
+                                    contentColor = SoftWhite,
+                                ),
+                            ) {
+                                Text("Sync Cloud")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onSignOut,
+                            shape = RoundedCornerShape(99.dp),
+                            border = BorderStroke(1.dp, HairlineBorder),
+                        ) {
+                            Text("Sign Out", color = DeepCharcoal)
+                        }
                     }
                 } else {
                     Text(
@@ -185,6 +216,37 @@ fun SetupScreen(
                     ) {
                         Text("Sign In / Save Account")
                     }
+                }
+
+                // Export / Import JSON Backup (works across all devices anytime)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("kalm-backup.json") },
+                        shape = RoundedCornerShape(99.dp),
+                        border = BorderStroke(1.dp, HairlineBorder),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Export JSON", color = DeepCharcoal)
+                    }
+                    OutlinedButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        shape = RoundedCornerShape(99.dp),
+                        border = BorderStroke(1.dp, HairlineBorder),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Import JSON", color = DeepCharcoal)
+                    }
+                }
+
+                if (syncMessage != null) {
+                    Text(
+                        text = syncMessage,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = SageGreenDark,
+                    )
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.kalm.app
 import android.app.Application
 import com.kalm.app.data.local.KalmDatabase
 import com.kalm.app.data.preferences.KalmPreferences
+import com.kalm.app.data.remote.CloudSyncManager
 import com.kalm.app.data.remote.YouTubeChannelSearchRepository
 import com.kalm.app.data.repository.KalmRepository
 import com.kalm.app.domain.SessionStateManager
@@ -30,6 +31,7 @@ class KalmApplication : Application() {
     }
     val sessionStateManager by lazy { SessionStateManager() }
     val youtubeSearchRepository by lazy { YouTubeChannelSearchRepository() }
+    val cloudSyncManager by lazy { CloudSyncManager(this) }
 
     override fun onCreate() {
         super.onCreate()

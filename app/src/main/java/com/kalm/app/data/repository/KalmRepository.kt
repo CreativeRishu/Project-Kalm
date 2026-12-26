@@ -13,6 +13,8 @@ import com.kalm.app.data.local.UserAccountEntity
 import com.kalm.app.data.preferences.KalmPreferences
 import com.kalm.app.data.preferences.KalmSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -238,5 +240,151 @@ class KalmRepository(
 
     suspend fun deleteRecallNote(note: RecallNoteEntity) {
         recallDao.delete(note)
+    }
+
+    suspend fun exportFullBackupJson(): String {
+        val s = preferences.getSettings()
+        val channels = channelsFlow.first()
+        val apps = blockedAppsFlow.first()
+        val sessions = sessionsFlow.first()
+
+        val root = JSONObject().apply {
+            put("version", 1)
+            put("exportedAt", System.currentTimeMillis())
+            put("signedInEmail", s.signedInEmail)
+            put("settings", JSONObject().apply {
+                put("dailyLeisureLimitMinutes", s.dailyLeisureLimitMinutes)
+                put("leisureLimitEnabled", s.leisureLimitEnabled)
+                put("leisureStreakDays", s.leisureStreakDays)
+                put("leisureMaxDailyExtensions", s.leisureMaxDailyExtensions)
+                put("shortBreakMinutes", s.shortBreakMinutes)
+                put("longBreakMinutes", s.longBreakMinutes)
+                put("cyclesBeforeLongBreak", s.cyclesBeforeLongBreak)
+                put("studyGuardEnabled", s.studyGuardEnabled)
+                put("overlayHeading", s.overlayHeading)
+                put("overlayMessage", s.overlayMessage)
+            })
+            put("channels", JSONArray().apply {
+                channels.forEach { ch ->
+                    put(JSONObject().apply {
+                        put("channelName", ch.channelName)
+                        put("keywords", ch.keywords)
+                        put("handle", ch.handle)
+                        put("channelId", ch.channelId)
+                        put("thumbnailUrl", ch.thumbnailUrl)
+                        put("isEnabled", ch.isEnabled)
+                    })
+                }
+            })
+            put("blockedApps", JSONArray().apply {
+                apps.forEach { app ->
+                    put(JSONObject().apply {
+                        put("packageName", app.packageName)
+                        put("appName", app.appName)
+                        put("isEnabled", app.isEnabled)
+                        put("dailyLimitMinutes", app.dailyLimitMinutes)
+                        put("maxDailyExtensions", app.maxDailyExtensions)
+                    })
+                }
+            })
+            put("sessions", JSONArray().apply {
+                sessions.take(200).forEach { rec ->
+                    put(JSONObject().apply {
+                        put("startTime", rec.startTime)
+                        put("endTime", rec.endTime)
+                        put("durationMinutes", rec.durationMinutes)
+                        put("targetMinutes", rec.targetMinutes)
+                        put("mode", rec.mode)
+                        put("subjectTag", rec.subjectTag)
+                        put("subjectColorHex", rec.subjectColorHex)
+                        put("status", rec.status)
+                        put("strictModeUsed", rec.strictModeUsed)
+                        put("distractionsBlocked", rec.distractionsBlocked)
+                        put("whatIDid", rec.whatIDid)
+                    })
+                }
+            })
+        }
+        return root.toString(2)
+    }
+
+    suspend fun importFullBackupJson(jsonString: String): Result<String> = runCatching {
+        val root = JSONObject(jsonString)
+        val settingsObj = root.optJSONObject("settings")
+        if (settingsObj != null) {
+            preferences.restoreFromAccountSnapshot(
+                dailyLeisureLimitMinutes = settingsObj.optInt("dailyLeisureLimitMinutes", 30),
+                leisureStreakDays = settingsObj.optInt("leisureStreakDays", 0),
+                shortBreakMinutes = settingsObj.optInt("shortBreakMinutes", 5),
+                longBreakMinutes = settingsObj.optInt("longBreakMinutes", 15),
+                studyGuardEnabled = settingsObj.optBoolean("studyGuardEnabled", true),
+            )
+            preferences.setLeisureMaxExtensions(settingsObj.optInt("leisureMaxDailyExtensions", 2))
+            val heading = settingsObj.optString("overlayHeading", KalmSettings.DEFAULT_OVERLAY_HEADING)
+            val msg = settingsObj.optString("overlayMessage", KalmSettings.DEFAULT_OVERLAY_MESSAGE)
+            preferences.setOverlayText(heading, msg)
+        }
+        val email = root.optString("signedInEmail", "")
+        if (email.isNotBlank()) {
+            preferences.setSignedInEmail(email)
+        }
+
+        val chArray = root.optJSONArray("channels")
+        var importedCount = 0
+        if (chArray != null) {
+            for (i in 0 until chArray.length()) {
+                val obj = chArray.optJSONObject(i) ?: continue
+                addChannel(
+                    name = obj.optString("channelName"),
+                    keywords = obj.optString("keywords"),
+                    handle = obj.optString("handle"),
+                    channelId = obj.optString("channelId"),
+                    thumbnailUrl = obj.optString("thumbnailUrl"),
+                )
+                importedCount++
+            }
+        }
+
+        val appsArray = root.optJSONArray("blockedApps")
+        if (appsArray != null) {
+            for (i in 0 until appsArray.length()) {
+                val obj = appsArray.optJSONObject(i) ?: continue
+                upsertBlockedApp(
+                    BlockedAppEntity(
+                        packageName = obj.optString("packageName"),
+                        appName = obj.optString("appName"),
+                        isEnabled = obj.optBoolean("isEnabled", true),
+                        dailyLimitMinutes = obj.optInt("dailyLimitMinutes", 30),
+                        maxDailyExtensions = obj.optInt("maxDailyExtensions", 2),
+                    ),
+                )
+                importedCount++
+            }
+        }
+
+        val sessArray = root.optJSONArray("sessions")
+        if (sessArray != null) {
+            for (i in 0 until sessArray.length()) {
+                val obj = sessArray.optJSONObject(i) ?: continue
+                recordSession(
+                    StudySessionRecord(
+                        startTime = obj.optLong("startTime"),
+                        endTime = obj.optLong("endTime"),
+                        durationMinutes = obj.optInt("durationMinutes"),
+                        targetMinutes = obj.optInt("targetMinutes"),
+                        mode = obj.optString("mode"),
+                        subjectTag = obj.optString("subjectTag"),
+                        subjectColorHex = obj.optString("subjectColorHex", "#88B09E"),
+                        status = obj.optString("status", "Completed"),
+                        strictModeUsed = obj.optBoolean("strictModeUsed", false),
+                        distractionsBlocked = obj.optInt("distractionsBlocked", 0),
+                        whatIDid = obj.optString("whatIDid", ""),
+                    ),
+                )
+                importedCount++
+            }
+        }
+
+        "Restored $importedCount items from backup"
     }
 }
