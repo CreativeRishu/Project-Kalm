@@ -1,4 +1,4 @@
-# Kalm — Calm Focus Timer & App Guard (Android 13+)
+# Kalm — Calm Focus Timer & App Guard (Android 11+)
 
 **Desktop Preview Site:** [https://creativerishu.github.io/Project-Kalm/](https://creativerishu.github.io/Project-Kalm/)  
 *(Enable GitHub Pages in **Settings → Pages → Deploy from branch `main` / `/docs`** to host it live.)*
