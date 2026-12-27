@@ -3,6 +3,7 @@ package com.kalm.app.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -324,7 +325,9 @@ fun SetupScreen(
             granted = permissions.notificationsGranted,
             actionLabel = "Grant",
             onAction = {
-                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
             },
         )
 

@@ -8,8 +8,20 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.kalm.app.KalmApplication
 import com.kalm.app.MainActivity
@@ -30,6 +42,11 @@ class FocusTimerService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
 
+    private var windowManager: WindowManager? = null
+    private var floatingView: View? = null
+    private var floatingTimerText: TextView? = null
+    private var floatingParams: WindowManager.LayoutParams? = null
+
     private val app: KalmApplication
         get() = application as KalmApplication
 
@@ -37,6 +54,7 @@ class FocusTimerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         ensureNotificationChannel()
     }
 
@@ -450,6 +468,120 @@ class FocusTimerService : Service() {
     private fun updateNotification(title: String, body: String) {
         val nm = getSystemService(NotificationManager::class.java)
         nm.notify(NOTIFICATION_ID, buildNotification(title, body, ongoing = true))
+        syncFloatingTimer(body.substringBefore(" "))
+    }
+
+    private fun syncFloatingTimer(timeText: String) {
+        serviceScope.launch {
+            val enabled = app.preferences.getSettings().floatingTimerEnabled
+            if (!enabled || !Settings.canDrawOverlays(this@FocusTimerService)) {
+                removeFloatingTimer()
+                return@launch
+            }
+            if (floatingView == null) {
+                showFloatingTimer(timeText)
+            } else {
+                floatingTimerText?.text = timeText
+            }
+        }
+    }
+
+    private fun showFloatingTimer(initialTime: String) {
+        val wm = windowManager ?: return
+        val density = resources.displayMetrics.density
+        fun dp(v: Int): Int = (v * density).toInt()
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F5FFFFFF"))
+                cornerRadius = dp(99).toFloat()
+                setStroke(dp(1), Color.parseColor("#88B09E"))
+            }
+        }
+
+        val dot = View(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#88B09E"))
+            }
+        }
+        container.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
+
+        val tv = TextView(this).apply {
+            text = initialTime
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.parseColor("#2D3134"))
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+        }
+        floatingTimerText = tv
+        container.addView(tv)
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(16)
+            y = dp(96)
+        }
+
+        var initialX = 0
+        var initialY = 0
+        var touchX = 0f
+        var touchY = 0f
+        var moved = false
+
+        container.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> {
+                    initialX = params.x
+                    initialY = params.y
+                    touchX = event.rawX
+                    touchY = event.rawY
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (touchX - event.rawX).toInt()
+                    val dy = (event.rawY - touchY).toInt()
+                    if (kotlin.math.abs(dx) > 6 || kotlin.math.abs(dy) > 6) moved = true
+                    params.x = initialX + dx
+                    params.y = initialY + dy
+                    runCatching { wm.updateViewLayout(container, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) {
+                        val intent = Intent(this@FocusTimerService, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        }
+                        startActivity(intent)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+
+        runCatching {
+            wm.addView(container, params)
+            floatingView = container
+            floatingParams = params
+        }
+    }
+
+    private fun removeFloatingTimer() {
+        val view = floatingView ?: return
+        runCatching { windowManager?.removeViewImmediate(view) }
+        floatingView = null
+        floatingTimerText = null
+        floatingParams = null
     }
 
     private fun buildNotification(title: String, body: String, ongoing: Boolean): Notification {
@@ -471,6 +603,7 @@ class FocusTimerService : Service() {
             .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
             .setAutoCancel(!ongoing)
+            .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .build()
     }
@@ -488,6 +621,7 @@ class FocusTimerService : Service() {
     }
 
     override fun onDestroy() {
+        removeFloatingTimer()
         timerJob?.cancel()
         serviceScope.cancel()
         super.onDestroy()

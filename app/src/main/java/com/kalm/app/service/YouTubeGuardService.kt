@@ -20,6 +20,7 @@ import android.widget.TextView
 import com.kalm.app.KalmApplication
 import com.kalm.app.MainActivity
 import com.kalm.app.data.local.BlockedAppEntity
+import com.kalm.app.data.local.BlockedWebsiteEntity
 import com.kalm.app.data.local.ChannelWhitelistEntity
 import com.kalm.app.data.preferences.KalmSettings
 import com.kalm.app.domain.FocusSessionState
@@ -58,7 +59,13 @@ class YouTubeGuardService : AccessibilityService() {
     private var cachedBlockedApps: Map<String, BlockedAppEntity> = emptyMap()
 
     @Volatile
+    private var cachedBlockedWebsites: List<BlockedWebsiteEntity> = emptyList()
+
+    @Volatile
     private var cachedSettings: KalmSettings = KalmSettings()
+
+    @Volatile
+    private var lastWhitelistedChannelName: String? = null
 
     @Volatile
     private var isWatchingNonEduInLeisure: Boolean = false
@@ -97,6 +104,13 @@ class YouTubeGuardService : AccessibilityService() {
         }
 
         serviceScope.launch {
+            app.repository.blockedWebsitesFlow.collectLatest { sites ->
+                cachedBlockedWebsites = sites.filter { it.isEnabled }
+                evaluateActiveWindow(force = true)
+            }
+        }
+
+        serviceScope.launch {
             app.repository.settingsFlow.collectLatest { settings ->
                 cachedSettings = settings
                 evaluateActiveWindow(force = true)
@@ -126,9 +140,14 @@ class YouTubeGuardService : AccessibilityService() {
             return
         }
 
-        if (pkg != YOUTUBE_PACKAGE && pkg != SETTINGS_PACKAGE && !cachedBlockedApps.containsKey(pkg)) {
+        if (pkg != YOUTUBE_PACKAGE &&
+            pkg != SETTINGS_PACKAGE &&
+            !cachedBlockedApps.containsKey(pkg) &&
+            !BROWSER_PACKAGES.contains(pkg)
+        ) {
             isWatchingNonEduInLeisure = false
             activeBlockedLeisurePkg = null
+            lastWhitelistedChannelName = null
             stopLeisureTicker()
             hideOverlay()
             return
@@ -245,9 +264,31 @@ class YouTubeGuardService : AccessibilityService() {
             return
         }
 
+        // Browser Website Blocking during Focus (allowed during Pomodoro breaks)
+        if (BROWSER_PACKAGES.contains(activePkg)) {
+            isWatchingNonEduInLeisure = false
+            activeBlockedLeisurePkg = null
+            stopLeisureTicker()
+            if (state.isYouTubeStudyGuardActive && cachedBlockedWebsites.isNotEmpty()) {
+                val matchedSite = findBlockedWebsiteInBrowser(root)
+                if (matchedSite != null) {
+                    trackBlockedDistraction()
+                    showOverlay(
+                        headline = state.overlayHeading,
+                        subtext = "${matchedSite.domain} is blocked while studying.",
+                        state = state,
+                    )
+                    return
+                }
+            }
+            hideOverlay()
+            return
+        }
+
         if (activePkg != YOUTUBE_PACKAGE) {
             isWatchingNonEduInLeisure = false
             activeBlockedLeisurePkg = null
+            lastWhitelistedChannelName = null
             stopLeisureTicker()
             hideOverlay()
             return
@@ -271,6 +312,7 @@ class YouTubeGuardService : AccessibilityService() {
             stopLeisureTicker()
 
             if (state.blockShorts && inspection.isShorts) {
+                lastWhitelistedChannelName = null
                 trackBlockedDistraction()
                 showOverlay(
                     headline = state.overlayHeading,
@@ -282,9 +324,15 @@ class YouTubeGuardService : AccessibilityService() {
 
             if (state.blockNonWhitelistedChannels && inspection.isVideoOrChannel) {
                 if (matchedChannel != null) {
+                    lastWhitelistedChannelName = matchedChannel.channelName
                     app.sessionStateManager.recordChannelVisited(matchedChannel.channelName)
                     hideOverlay()
+                } else if (inspection.isFullscreenPlayer && lastWhitelistedChannelName != null) {
+                    // In YouTube landscape fullscreen, channel metadata is hidden from the tree;
+                    // preserve the active whitelisted study channel instead of falsely blocking/flashing.
+                    hideOverlay()
                 } else {
+                    lastWhitelistedChannelName = null
                     trackBlockedDistraction()
                     showOverlay(
                         headline = state.overlayHeading,
@@ -293,7 +341,12 @@ class YouTubeGuardService : AccessibilityService() {
                     )
                 }
             } else {
-                hideOverlay()
+                // Hysteresis: if overlay is already showing on YouTube, do NOT flicker-hide it
+                // on transient player/control layout frames where metadata briefly disappears.
+                if (overlayView == null) {
+                    lastWhitelistedChannelName = null
+                    hideOverlay()
+                }
             }
             return
         }
@@ -381,15 +434,44 @@ class YouTubeGuardService : AccessibilityService() {
         }
     }
 
+    private fun findBlockedWebsiteInBrowser(root: AccessibilityNodeInfo): BlockedWebsiteEntity? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.add(root)
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 400) {
+            val node = queue.removeFirst()
+            visited++
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            val text = node.text?.toString()?.trim().orEmpty()
+            val isUrlNode = viewId.contains("url_bar") ||
+                viewId.contains("location_bar") ||
+                viewId.contains("url_view") ||
+                viewId.contains("omnibox") ||
+                (text.contains(".") && !text.contains(" "))
+            if (isUrlNode && text.isNotEmpty()) {
+                val match = cachedBlockedWebsites.firstOrNull { site ->
+                    text.contains(site.domain, ignoreCase = true)
+                }
+                if (match != null) return match
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
     private data class TreeInspectionResult(
         val isShorts: Boolean,
         val isVideoOrChannel: Boolean,
+        val isFullscreenPlayer: Boolean,
         val visibleTexts: List<String>,
     )
 
     private fun inspectYouTubeTree(root: AccessibilityNodeInfo): TreeInspectionResult {
         var isShorts = false
         var isVideoOrChannel = false
+        var isFullscreenPlayer = false
         val texts = ArrayList<String>(96)
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.add(root)
@@ -441,6 +523,12 @@ class YouTubeGuardService : AccessibilityService() {
                 isVideoOrChannel = true
             }
 
+            if (desc.contains("Exit fullscreen", ignoreCase = true) ||
+                viewId.contains("fullscreen_button")
+            ) {
+                isFullscreenPlayer = true
+            }
+
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
@@ -449,6 +537,7 @@ class YouTubeGuardService : AccessibilityService() {
         return TreeInspectionResult(
             isShorts = isShorts,
             isVideoOrChannel = isVideoOrChannel,
+            isFullscreenPlayer = isFullscreenPlayer,
             visibleTexts = texts,
         )
     }
@@ -820,6 +909,16 @@ class YouTubeGuardService : AccessibilityService() {
     companion object {
         private const val YOUTUBE_PACKAGE = "com.google.android.youtube"
         private const val SETTINGS_PACKAGE = "com.android.settings"
+        private val BROWSER_PACKAGES = setOf(
+            "com.android.chrome",
+            "com.sec.android.app.sbrowser",
+            "org.mozilla.firefox",
+            "com.brave.browser",
+            "com.microsoft.emmx",
+            "com.opera.browser",
+            "com.UCMobile.intl",
+            "com.kiwibrowser.browser",
+        )
         private const val MAX_INSPECTED_NODES = 1200
         private const val EVAL_THROTTLE_MS = 180L
     }

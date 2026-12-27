@@ -51,6 +51,18 @@ interface BlockedAppDao {
 }
 
 @Dao
+interface BlockedWebsiteDao {
+    @Query("SELECT * FROM blocked_websites ORDER BY domain ASC")
+    fun observeAll(): Flow<List<BlockedWebsiteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(site: BlockedWebsiteEntity)
+
+    @Delete
+    suspend fun delete(site: BlockedWebsiteEntity)
+}
+
+@Dao
 interface UserAccountDao {
     @Query("SELECT * FROM user_accounts WHERE email = :email LIMIT 1")
     suspend fun getByEmail(email: String): UserAccountEntity?

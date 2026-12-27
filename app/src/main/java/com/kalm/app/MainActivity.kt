@@ -158,6 +158,7 @@ private fun KalmAppRoot(
 
     val channels by channelsViewModel.channels.collectAsStateWithLifecycle()
     val blockedApps by channelsViewModel.blockedApps.collectAsStateWithLifecycle()
+    val blockedWebsites by channelsViewModel.blockedWebsites.collectAsStateWithLifecycle()
     val isStrictLocked by channelsViewModel.isStrictLocked.collectAsStateWithLifecycle()
     val searchQuery by channelsViewModel.searchQuery.collectAsStateWithLifecycle()
     val searchResults by channelsViewModel.searchResults.collectAsStateWithLifecycle()
@@ -297,6 +298,7 @@ private fun KalmAppRoot(
                             },
                             onUpdateLeisureMaxExtensions = focusViewModel::setLeisureMaxExtensions,
                             onToggleStudyGuard = focusViewModel::setStudyGuardEnabled,
+                            onToggleFloatingTimer = focusViewModel::setFloatingTimerEnabled,
                             onToggleStrictMode = focusViewModel::setStrictModeEnabled,
                             onStartSession = { focusViewModel.startSession(context) },
                             onFinishStopwatch = { focusViewModel.finishStopwatch(context) },
@@ -308,6 +310,7 @@ private fun KalmAppRoot(
                         KalmTab.CHANNELS -> ChannelsScreen(
                             channels = channels,
                             blockedApps = blockedApps,
+                            blockedWebsites = blockedWebsites,
                             isStrictLocked = isStrictLocked,
                             searchQuery = searchQuery,
                             searchResults = searchResults,
@@ -325,6 +328,9 @@ private fun KalmAppRoot(
                             onUpdateBlockedAppLimit = channelsViewModel::updateBlockedAppLimit,
                             onUpdateBlockedAppMaxExtensions = channelsViewModel::updateBlockedAppMaxExtensions,
                             onDeleteBlockedApp = channelsViewModel::deleteBlockedApp,
+                            onAddBlockedWebsite = channelsViewModel::addBlockedWebsite,
+                            onToggleBlockedWebsite = channelsViewModel::toggleBlockedWebsite,
+                            onDeleteBlockedWebsite = channelsViewModel::deleteBlockedWebsite,
                             onRequestUnlockChannels = { showEndStudyCooldown = true },
                         )
 

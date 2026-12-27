@@ -35,6 +35,13 @@ data class BlockedAppEntity(
     val createdAt: Long = System.currentTimeMillis(),
 )
 
+@Entity(tableName = "blocked_websites")
+data class BlockedWebsiteEntity(
+    @PrimaryKey val domain: String,
+    val isEnabled: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
 @Entity(tableName = "user_accounts")
 data class UserAccountEntity(
     @PrimaryKey val email: String,

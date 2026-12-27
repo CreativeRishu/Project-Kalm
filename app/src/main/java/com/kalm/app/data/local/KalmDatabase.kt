@@ -9,16 +9,18 @@ import androidx.room.RoomDatabase
     entities = [
         ChannelWhitelistEntity::class,
         BlockedAppEntity::class,
+        BlockedWebsiteEntity::class,
         UserAccountEntity::class,
         StudySessionRecord::class,
         RecallNoteEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class KalmDatabase : RoomDatabase() {
     abstract fun channelWhitelistDao(): ChannelWhitelistDao
     abstract fun blockedAppDao(): BlockedAppDao
+    abstract fun blockedWebsiteDao(): BlockedWebsiteDao
     abstract fun userAccountDao(): UserAccountDao
     abstract fun studySessionDao(): StudySessionDao
     abstract fun recallNoteDao(): RecallNoteDao

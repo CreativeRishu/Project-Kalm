@@ -168,6 +168,12 @@ class FocusViewModel(
         }
     }
 
+    fun setFloatingTimerEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.preferences.setFloatingTimerEnabled(enabled)
+        }
+    }
+
     fun setStrictModeEnabled(enabled: Boolean) {
         if (sessionState.value.phase == SessionPhase.FOCUSING) return
         viewModelScope.launch {

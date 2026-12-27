@@ -2,6 +2,8 @@ package com.kalm.app.data.repository
 
 import com.kalm.app.data.local.BlockedAppDao
 import com.kalm.app.data.local.BlockedAppEntity
+import com.kalm.app.data.local.BlockedWebsiteDao
+import com.kalm.app.data.local.BlockedWebsiteEntity
 import com.kalm.app.data.local.ChannelWhitelistDao
 import com.kalm.app.data.local.ChannelWhitelistEntity
 import com.kalm.app.data.local.RecallNoteDao
@@ -21,6 +23,7 @@ import java.security.MessageDigest
 class KalmRepository(
     private val channelDao: ChannelWhitelistDao,
     private val blockedAppDao: BlockedAppDao,
+    private val blockedWebsiteDao: BlockedWebsiteDao,
     private val userAccountDao: UserAccountDao,
     private val sessionDao: StudySessionDao,
     private val recallDao: RecallNoteDao,
@@ -28,6 +31,7 @@ class KalmRepository(
 ) {
     val channelsFlow: Flow<List<ChannelWhitelistEntity>> = channelDao.observeAll()
     val blockedAppsFlow: Flow<List<BlockedAppEntity>> = blockedAppDao.observeAll()
+    val blockedWebsitesFlow: Flow<List<BlockedWebsiteEntity>> = blockedWebsiteDao.observeAll()
     val sessionsFlow: Flow<List<StudySessionRecord>> = sessionDao.observeAll()
     val recallNotesFlow: Flow<List<RecallNoteEntity>> = recallDao.observeAll()
     val settingsFlow: Flow<KalmSettings> = preferences.settingsFlow
@@ -96,6 +100,21 @@ class KalmRepository(
 
     suspend fun deleteBlockedApp(app: BlockedAppEntity) {
         blockedAppDao.delete(app)
+    }
+
+    suspend fun upsertBlockedWebsite(site: BlockedWebsiteEntity) {
+        val cleanDomain = site.domain.trim().lowercase()
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .removePrefix("www.")
+            .substringBefore("/")
+        if (cleanDomain.isNotEmpty()) {
+            blockedWebsiteDao.upsert(site.copy(domain = cleanDomain))
+        }
+    }
+
+    suspend fun deleteBlockedWebsite(site: BlockedWebsiteEntity) {
+        blockedWebsiteDao.delete(site)
     }
 
     suspend fun recordBlockedAppUsage(packageName: String, addSeconds: Long, todayDate: String) {
