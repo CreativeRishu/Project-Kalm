@@ -51,6 +51,7 @@ class YouTubeGuardService : AccessibilityService() {
     private var pendingExtendAction: (() -> Unit)? = null
 
     private var leisureTickerJob: Job? = null
+    private var extendCooldownJob: Job? = null
 
     @Volatile
     private var cachedChannels: List<ChannelWhitelistEntity> = emptyList()
@@ -229,12 +230,14 @@ class YouTubeGuardService : AccessibilityService() {
                 return
             }
 
-            // Leisure mode: track daily limit + bonus +5m extensions for this blocked app
-            val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+            // Leisure mode: track daily limit + bonus +5m extensions for this blocked app (3 AM rollover)
+            val todayStr = KalmSettings.studyDayKey()
+            val isNewExtDay = blockedApp.lastExtensionDate != todayStr
+            val maxExt = if (isNewExtDay) 1 else blockedApp.maxDailyExtensions
             val usedToday = if (blockedApp.lastUsedDate == todayStr) blockedApp.usedSecondsToday else 0L
-            val bonusMin = if (blockedApp.lastExtensionDate == todayStr) blockedApp.bonusMinutesToday else 0
-            val usedExt = if (blockedApp.lastExtensionDate == todayStr) blockedApp.extensionsUsedToday else 0
-            val extensionsLeft = (blockedApp.maxDailyExtensions - usedExt).coerceAtLeast(0)
+            val bonusMin = if (isNewExtDay) 0 else blockedApp.bonusMinutesToday
+            val usedExt = if (isNewExtDay) 0 else blockedApp.extensionsUsedToday
+            val extensionsLeft = (maxExt - usedExt).coerceAtLeast(0)
             val limitSec = (blockedApp.dailyLimitMinutes + bonusMin) * 60L
 
             if (usedToday >= limitSec) {
@@ -359,10 +362,12 @@ class YouTubeGuardService : AccessibilityService() {
                 stopLeisureTicker()
                 hideOverlay()
             } else {
-                val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-                val bonusMin = if (settings.leisureExtensionDate == todayStr) settings.leisureBonusMinutesToday else 0
-                val usedExt = if (settings.leisureExtensionDate == todayStr) settings.leisureExtensionsUsedToday else 0
-                val extensionsLeft = (settings.leisureMaxDailyExtensions - usedExt).coerceAtLeast(0)
+                val todayStr = KalmSettings.studyDayKey()
+                val isNewExtDay = settings.leisureExtensionDate != todayStr
+                val maxExt = if (isNewExtDay) 1 else settings.leisureMaxDailyExtensions
+                val bonusMin = if (isNewExtDay) 0 else settings.leisureBonusMinutesToday
+                val usedExt = if (isNewExtDay) 0 else settings.leisureExtensionsUsedToday
+                val extensionsLeft = (maxExt - usedExt).coerceAtLeast(0)
                 val limitSec = (settings.dailyLeisureLimitMinutes + bonusMin) * 60L
                 val usedToday = if (settings.leisureLastDate == todayStr) settings.leisureUsedSecondsToday else 0L
 
@@ -403,7 +408,7 @@ class YouTubeGuardService : AccessibilityService() {
         leisureTickerJob = serviceScope.launch {
             while (isWatchingNonEduInLeisure || activeBlockedLeisurePkg != null) {
                 delay(5000L)
-                val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                val todayStr = KalmSettings.studyDayKey()
                 if (isWatchingNonEduInLeisure) {
                     app.preferences.recordLeisureYouTubeSeconds(5L, todayStr)
                 }
@@ -796,7 +801,17 @@ class YouTubeGuardService : AccessibilityService() {
             }
             visibility = if (extendLabel != null && pendingExtendAction != null) View.VISIBLE else View.GONE
             setOnClickListener {
-                pendingExtendAction?.invoke()
+                if (extendCooldownJob?.isActive == true) return@setOnClickListener
+                val action = pendingExtendAction ?: return@setOnClickListener
+                isEnabled = false
+                subtitleTextView?.text = "Extending pauses your goal. Wait 20s to confirm +5 min."
+                extendCooldownJob = serviceScope.launch {
+                    for (sec in 20 downTo 1) {
+                        text = "Wait ${sec}s to confirm +5 min..."
+                        delay(1000L)
+                    }
+                    action.invoke()
+                }
             }
         }
         extendButton = extendBtn
@@ -891,6 +906,8 @@ class YouTubeGuardService : AccessibilityService() {
     }
 
     private fun hideOverlay() {
+        extendCooldownJob?.cancel()
+        extendCooldownJob = null
         val view = overlayView ?: return
         try {
             windowManager?.removeViewImmediate(view)

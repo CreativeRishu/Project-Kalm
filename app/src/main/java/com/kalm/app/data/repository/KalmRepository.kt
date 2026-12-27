@@ -119,14 +119,16 @@ class KalmRepository(
 
     suspend fun recordBlockedAppUsage(packageName: String, addSeconds: Long, todayDate: String) {
         val existing = blockedAppDao.getByPackage(packageName) ?: return
-        val isNewDay = existing.lastUsedDate != todayDate
-        val updatedUsed = if (isNewDay) addSeconds else existing.usedSecondsToday + addSeconds
+        val isNewUsageDay = existing.lastUsedDate != todayDate
+        val isNewExtDay = existing.lastExtensionDate != todayDate
+        val updatedUsed = if (isNewUsageDay) addSeconds else existing.usedSecondsToday + addSeconds
         blockedAppDao.update(
             existing.copy(
                 usedSecondsToday = updatedUsed,
                 lastUsedDate = todayDate,
-                bonusMinutesToday = if (isNewDay) 0 else existing.bonusMinutesToday,
-                extensionsUsedToday = if (existing.lastExtensionDate != todayDate) 0 else existing.extensionsUsedToday,
+                maxDailyExtensions = if (isNewExtDay) 1 else existing.maxDailyExtensions,
+                bonusMinutesToday = if (isNewExtDay) 0 else existing.bonusMinutesToday,
+                extensionsUsedToday = if (isNewExtDay) 0 else existing.extensionsUsedToday,
                 lastExtensionDate = todayDate,
             ),
         )
@@ -134,11 +136,14 @@ class KalmRepository(
 
     suspend fun grantBlockedAppFiveMinExtension(packageName: String, todayDate: String): Boolean {
         val existing = blockedAppDao.getByPackage(packageName) ?: return false
-        val usedExt = if (existing.lastExtensionDate == todayDate) existing.extensionsUsedToday else 0
-        val bonus = if (existing.lastExtensionDate == todayDate) existing.bonusMinutesToday else 0
-        if (usedExt >= existing.maxDailyExtensions) return false
+        val isNewExtDay = existing.lastExtensionDate != todayDate
+        val maxExt = if (isNewExtDay) 1 else existing.maxDailyExtensions
+        val usedExt = if (isNewExtDay) 0 else existing.extensionsUsedToday
+        val bonus = if (isNewExtDay) 0 else existing.bonusMinutesToday
+        if (usedExt >= maxExt) return false
         blockedAppDao.update(
             existing.copy(
+                maxDailyExtensions = maxExt,
                 extensionsUsedToday = usedExt + 1,
                 bonusMinutesToday = bonus + 5,
                 lastExtensionDate = todayDate,

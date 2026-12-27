@@ -13,6 +13,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 private val Context.kalmDataStore: DataStore<Preferences> by preferencesDataStore(name = "kalm_settings")
 
 enum class BreathingRhythm(val label: String, val inhaleSec: Int, val holdSec: Int, val exhaleSec: Int) {
@@ -68,6 +72,12 @@ data class KalmSettings(
     companion object {
         const val DEFAULT_OVERLAY_HEADING = "Hold on"
         const val DEFAULT_OVERLAY_MESSAGE = "This isn't on your study list"
+
+        /** Study day rolls over at 3:00 AM instead of midnight. */
+        fun studyDayKey(nowMs: Long = System.currentTimeMillis()): String {
+            val shifted = nowMs - 3L * 3_600_000L
+            return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(shifted))
+        }
     }
 }
 
@@ -272,6 +282,11 @@ class KalmPreferences(private val context: Context) {
                 prefs[Keys.LEISURE_LAST_DATE] = todayDate
                 prefs[Keys.LEISURE_USED_SEC_TODAY] = addSeconds
                 prefs[Keys.LEISURE_STREAK_DAYS] = newStreak
+                // Reset daily extension allowance to 1 on every new day (after 3 AM)
+                prefs[Keys.LEISURE_EXTENSION_DATE] = todayDate
+                prefs[Keys.LEISURE_MAX_EXTENSIONS] = 1
+                prefs[Keys.LEISURE_EXTENSIONS_USED] = 0
+                prefs[Keys.LEISURE_BONUS_MINUTES] = 0
             } else {
                 prefs[Keys.LEISURE_USED_SEC_TODAY] = currentUsed + addSeconds
             }
@@ -285,10 +300,14 @@ class KalmPreferences(private val context: Context) {
     suspend fun grantLeisureFiveMinExtension(todayDate: String): Boolean {
         var granted = false
         context.kalmDataStore.edit { prefs ->
-            val maxExt = (prefs[Keys.LEISURE_MAX_EXTENSIONS] ?: 2).coerceIn(1, 6)
             val extDate = prefs[Keys.LEISURE_EXTENSION_DATE] ?: ""
-            val usedExt = if (extDate == todayDate) (prefs[Keys.LEISURE_EXTENSIONS_USED] ?: 0) else 0
-            val bonus = if (extDate == todayDate) (prefs[Keys.LEISURE_BONUS_MINUTES] ?: 0) else 0
+            val isNewDay = extDate != todayDate
+            val maxExt = if (isNewDay) 1 else (prefs[Keys.LEISURE_MAX_EXTENSIONS] ?: 1).coerceIn(1, 6)
+            val usedExt = if (isNewDay) 0 else (prefs[Keys.LEISURE_EXTENSIONS_USED] ?: 0)
+            val bonus = if (isNewDay) 0 else (prefs[Keys.LEISURE_BONUS_MINUTES] ?: 0)
+            if (isNewDay) {
+                prefs[Keys.LEISURE_MAX_EXTENSIONS] = 1
+            }
             if (usedExt < maxExt) {
                 prefs[Keys.LEISURE_EXTENSION_DATE] = todayDate
                 prefs[Keys.LEISURE_EXTENSIONS_USED] = usedExt + 1
