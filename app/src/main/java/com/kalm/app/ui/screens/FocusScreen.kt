@@ -91,6 +91,7 @@ fun FocusScreen(
     onUpdateLeisureLimit: (Int, Boolean) -> Unit,
     onUpdateLeisureMaxExtensions: (Int) -> Unit,
     onToggleStudyGuard: (Boolean) -> Unit,
+    onToggleFloatingTimer: (Boolean) -> Unit,
     onToggleStrictMode: (Boolean) -> Unit,
     onStartSession: () -> Unit,
     onFinishStopwatch: () -> Unit,
@@ -402,11 +403,43 @@ fun FocusScreen(
                         }
                     },
                     title = "Strict Mode",
-                    subtitle = "Requires impulse-breaking task to unlock",
+                    subtitle = "Locks guard & requires cooldown to end",
                     checked = sessionState.strictModeEnabled,
                     enabled = !isFocusing,
                     accentColor = SoftPeach,
                     onCheckedChange = onToggleStrictMode,
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(HairlineBorder),
+                )
+
+                TogglePillRow(
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(SageGreenSoft),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                tint = SageGreenDark,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    },
+                    title = "Floating Timer Window",
+                    subtitle = "Optional draggable clock pill over other apps",
+                    checked = settings.floatingTimerEnabled,
+                    enabled = true,
+                    accentColor = SageGreen,
+                    onCheckedChange = onToggleFloatingTimer,
                 )
             }
         }

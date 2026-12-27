@@ -61,6 +61,7 @@ data class KalmSettings(
     val leisureExtensionDate: String = "",
     val signedInEmail: String = "",
     val activeRecallPromptEnabled: Boolean = false,
+    val floatingTimerEnabled: Boolean = false,
     val seededDefaultChannels: Boolean = false,
     val onboardingCompleted: Boolean = false,
 ) {
@@ -105,6 +106,7 @@ class KalmPreferences(private val context: Context) {
         val LEISURE_EXTENSION_DATE = stringPreferencesKey("leisure_extension_date")
         val SIGNED_IN_EMAIL = stringPreferencesKey("signed_in_email")
         val ACTIVE_RECALL_PROMPT = booleanPreferencesKey("active_recall_prompt")
+        val FLOATING_TIMER_ENABLED = booleanPreferencesKey("floating_timer_enabled")
         val SEEDED_DEFAULT_CHANNELS = booleanPreferencesKey("seeded_default_channels")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
@@ -151,6 +153,7 @@ class KalmPreferences(private val context: Context) {
             leisureExtensionDate = prefs[Keys.LEISURE_EXTENSION_DATE] ?: "",
             signedInEmail = prefs[Keys.SIGNED_IN_EMAIL] ?: "",
             activeRecallPromptEnabled = prefs[Keys.ACTIVE_RECALL_PROMPT] ?: false,
+            floatingTimerEnabled = prefs[Keys.FLOATING_TIMER_ENABLED] ?: false,
             seededDefaultChannels = prefs[Keys.SEEDED_DEFAULT_CHANNELS] ?: false,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
         )
@@ -302,6 +305,10 @@ class KalmPreferences(private val context: Context) {
 
     suspend fun setActiveRecallPromptEnabled(enabled: Boolean) {
         context.kalmDataStore.edit { it[Keys.ACTIVE_RECALL_PROMPT] = enabled }
+    }
+
+    suspend fun setFloatingTimerEnabled(enabled: Boolean) {
+        context.kalmDataStore.edit { it[Keys.FLOATING_TIMER_ENABLED] = enabled }
     }
 
     suspend fun restoreFromAccountSnapshot(

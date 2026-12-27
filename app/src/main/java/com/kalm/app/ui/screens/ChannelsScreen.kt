@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.kalm.app.data.local.BlockedAppEntity
+import com.kalm.app.data.local.BlockedWebsiteEntity
 import com.kalm.app.data.local.ChannelWhitelistEntity
 import com.kalm.app.data.remote.YouTubeChannelSearchResult
 import com.kalm.app.ui.theme.DeepCharcoal
@@ -74,8 +75,9 @@ import com.kalm.app.ui.theme.SoftWhite
 import com.kalm.app.ui.theme.WarmCream
 
 private enum class GuardSubTab(val label: String) {
-    YOUTUBE("YouTube Channels"),
-    APPS("Blocked Apps"),
+    YOUTUBE("YouTube"),
+    APPS("Apps"),
+    WEBSITES("Websites"),
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -83,6 +85,7 @@ private enum class GuardSubTab(val label: String) {
 fun ChannelsScreen(
     channels: List<ChannelWhitelistEntity>,
     blockedApps: List<BlockedAppEntity>,
+    blockedWebsites: List<BlockedWebsiteEntity>,
     isStrictLocked: Boolean,
     searchQuery: String,
     searchResults: List<YouTubeChannelSearchResult>,
@@ -100,12 +103,16 @@ fun ChannelsScreen(
     onUpdateBlockedAppLimit: (BlockedAppEntity, Int) -> Unit,
     onUpdateBlockedAppMaxExtensions: (BlockedAppEntity, Int) -> Unit,
     onDeleteBlockedApp: (BlockedAppEntity) -> Unit,
+    onAddBlockedWebsite: (String) -> Unit,
+    onToggleBlockedWebsite: (BlockedWebsiteEntity) -> Unit,
+    onDeleteBlockedWebsite: (BlockedWebsiteEntity) -> Unit,
     onRequestUnlockChannels: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var activeSubTab by remember { mutableStateOf(GuardSubTab.YOUTUBE) }
     var showSearchAddSheet by remember { mutableStateOf(false) }
     var showAppPickerSheet by remember { mutableStateOf(false) }
+    var showAddWebsiteDialog by remember { mutableStateOf(false) }
     var showManualAddDialog by remember { mutableStateOf(false) }
     var editingChannel by remember { mutableStateOf<ChannelWhitelistEntity?>(null) }
 
@@ -122,10 +129,10 @@ fun ChannelsScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = "App Guard", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    text = if (activeSubTab == GuardSubTab.YOUTUBE) {
-                        "Allowed study channels on YouTube"
-                    } else {
-                        "Blocked during study • open on breaks"
+                    text = when (activeSubTab) {
+                        GuardSubTab.YOUTUBE -> "Allowed study channels on YouTube"
+                        GuardSubTab.APPS -> "Blocked during study • open on breaks"
+                        GuardSubTab.WEBSITES -> "Blocked websites in Chrome & browsers"
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -133,11 +140,13 @@ fun ChannelsScreen(
 
             Button(
                 onClick = {
-                    if (activeSubTab == GuardSubTab.YOUTUBE) {
-                        onClearSearch()
-                        showSearchAddSheet = true
-                    } else {
-                        showAppPickerSheet = true
+                    when (activeSubTab) {
+                        GuardSubTab.YOUTUBE -> {
+                            onClearSearch()
+                            showSearchAddSheet = true
+                        }
+                        GuardSubTab.APPS -> showAppPickerSheet = true
+                        GuardSubTab.WEBSITES -> showAddWebsiteDialog = true
                     }
                 },
                 enabled = !isStrictLocked,
@@ -356,7 +365,7 @@ fun ChannelsScreen(
                     }
                 }
             }
-        } else {
+        } else if (activeSubTab == GuardSubTab.APPS) {
             // Blocked Apps Tab
             if (blockedApps.isEmpty()) {
                 KalmCard(modifier = Modifier.fillMaxWidth()) {
@@ -476,7 +485,114 @@ fun ChannelsScreen(
                     }
                 }
             }
+        } else {
+            // Blocked Websites Tab
+            if (blockedWebsites.isEmpty()) {
+                KalmCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(text = "No blocked websites yet", style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Tap Add to block domains like instagram.com, reddit.com, or x.com in browsers while studying.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    items(blockedWebsites, key = { it.domain }) { site ->
+                        KalmCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = site.domain,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { onDeleteBlockedWebsite(site) },
+                                        enabled = !isStrictLocked,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Remove website",
+                                            tint = SoftPeachDark,
+                                        )
+                                    }
+                                    Switch(
+                                        checked = site.isEnabled,
+                                        onCheckedChange = { onToggleBlockedWebsite(site) },
+                                        enabled = !isStrictLocked,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = SoftWhite,
+                                            checkedTrackColor = SageGreen,
+                                            uncheckedThumbColor = SoftWhite,
+                                            uncheckedTrackColor = SoftSand,
+                                        ),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showAddWebsiteDialog) {
+        var domainInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddWebsiteDialog = false },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = SoftWhite,
+            title = { Text("Block Website", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                OutlinedTextField(
+                    value = domainInput,
+                    onValueChange = { domainInput = it },
+                    label = { Text("Domain") },
+                    placeholder = { Text("e.g. instagram.com, reddit.com") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddBlockedWebsite(domainInput)
+                        showAddWebsiteDialog = false
+                    },
+                    enabled = domainInput.isNotBlank(),
+                    shape = RoundedCornerShape(99.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = SageGreen,
+                        contentColor = SoftWhite,
+                    ),
+                ) {
+                    Text("Block")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddWebsiteDialog = false }) {
+                    Text("Cancel", color = DeepCharcoal)
+                }
+            },
+        )
     }
 
     if (showSearchAddSheet) {

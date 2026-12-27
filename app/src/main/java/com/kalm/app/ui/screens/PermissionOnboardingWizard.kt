@@ -3,6 +3,7 @@ package com.kalm.app.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -251,7 +252,13 @@ fun PermissionOnboardingWizard(
                                 manualAdvanceNonce++
                             } else {
                                 when (page) {
-                                    0 -> notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    0 -> {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            manualAdvanceNonce++
+                                        }
+                                    }
                                     1 -> context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                                     2 -> {
                                         val intent = Intent(

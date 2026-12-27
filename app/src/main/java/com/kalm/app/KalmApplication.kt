@@ -23,6 +23,7 @@ class KalmApplication : Application() {
         KalmRepository(
             channelDao = database.channelWhitelistDao(),
             blockedAppDao = database.blockedAppDao(),
+            blockedWebsiteDao = database.blockedWebsiteDao(),
             userAccountDao = database.userAccountDao(),
             sessionDao = database.studySessionDao(),
             recallDao = database.recallNoteDao(),

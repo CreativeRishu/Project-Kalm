@@ -3,6 +3,7 @@ package com.kalm.app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kalm.app.data.local.BlockedAppEntity
+import com.kalm.app.data.local.BlockedWebsiteEntity
 import com.kalm.app.data.local.ChannelWhitelistEntity
 import com.kalm.app.data.remote.YouTubeChannelSearchRepository
 import com.kalm.app.data.remote.YouTubeChannelSearchResult
@@ -35,6 +36,12 @@ class ChannelsViewModel(
     )
 
     val blockedApps: StateFlow<List<BlockedAppEntity>> = repository.blockedAppsFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = emptyList(),
+    )
+
+    val blockedWebsites: StateFlow<List<BlockedWebsiteEntity>> = repository.blockedWebsitesFlow.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = emptyList(),
@@ -191,6 +198,27 @@ class ChannelsViewModel(
         if (isStrictLocked.value) return
         viewModelScope.launch {
             repository.deleteBlockedApp(app)
+        }
+    }
+
+    fun addBlockedWebsite(domain: String) {
+        if (isStrictLocked.value || domain.isBlank()) return
+        viewModelScope.launch {
+            repository.upsertBlockedWebsite(BlockedWebsiteEntity(domain = domain))
+        }
+    }
+
+    fun toggleBlockedWebsite(site: BlockedWebsiteEntity) {
+        if (isStrictLocked.value) return
+        viewModelScope.launch {
+            repository.upsertBlockedWebsite(site.copy(isEnabled = !site.isEnabled))
+        }
+    }
+
+    fun deleteBlockedWebsite(site: BlockedWebsiteEntity) {
+        if (isStrictLocked.value) return
+        viewModelScope.launch {
+            repository.deleteBlockedWebsite(site)
         }
     }
 }
